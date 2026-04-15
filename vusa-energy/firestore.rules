@@ -1,0 +1,111 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: projects
+    // Fields: name (string), capacityMW (number), technology (string), country (string), 
+    //         coordinates (map), currentPhase (string), targetCOD (timestamp), 
+    //         createdAt (timestamp), updatedAt (timestamp), createdBy (string)
+    //
+    // Collection: projects/{projectId}/gates
+    // Fields: name (string), status (string), dueDate (timestamp), expiryDate (timestamp), 
+    //         assigneeId (string), projectId (string)
+    //
+    // Collection: projects/{projectId}/documents
+    // Fields: fileName (string), storageUrl (string), uploadedAt (timestamp), documentMetadata (map)
+    //
+    // Collection: projects/{projectId}/notes
+    // Fields: content (string), authorId (string), createdAt (timestamp)
+    //
+    // Collection: users
+    // Fields: displayName (string), email (string), role (string)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         request.auth.token.email == "zaahid@vusaenergy.co.za");
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function isValidProject(data) {
+      return hasRequiredFields(data, ['name', 'capacityMW', 'technology', 'currentPhase']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 200 &&
+             data.capacityMW is number && data.capacityMW >= 0 &&
+             data.technology in ['Solar', 'Wind', 'BESS', 'Hybrid'] &&
+             data.currentPhase in ['Prospecting', 'Site Assessment', 'Permitting', 'Financial Close', 'Construction', 'COD'];
+    }
+
+    function isValidGate(data) {
+      return hasRequiredFields(data, ['name', 'status']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 200 &&
+             data.status in ['Not Started', 'In Progress', 'Blocked', 'Completed', 'N/A'];
+    }
+
+    function isValidNote(data) {
+      return hasRequiredFields(data, ['content', 'authorId']) &&
+             data.content is string && data.content.size() > 0 && data.content.size() < 5000 &&
+             data.authorId == request.auth.uid;
+    }
+
+    function isValidUser(data) {
+      return hasRequiredFields(data, ['email', 'role']) &&
+             data.email is string && data.role in ['admin', 'member'];
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data) && request.resource.data.role == 'member';
+      allow update: if (isOwner(userId) && request.resource.data.role == resource.data.role) || isAdmin();
+    }
+
+    match /projects/{projectId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidProject(request.resource.data);
+      allow update: if isAuthenticated() && isValidProject(request.resource.data);
+      allow delete: if isAdmin();
+
+      match /gates/{gateId} {
+        allow read: if isAuthenticated();
+        allow create, update: if isAuthenticated() && isValidGate(request.resource.data);
+        allow delete: if isAdmin();
+      }
+
+      match /documents/{docId} {
+        allow read: if isAuthenticated();
+        allow create, update: if isAuthenticated();
+        allow delete: if isAdmin();
+      }
+
+      match /notes/{noteId} {
+        allow read: if isAuthenticated();
+        allow create: if isAuthenticated() && isValidNote(request.resource.data);
+        allow update: if isOwner(resource.data.authorId) && isValidNote(request.resource.data);
+        allow delete: if isOwner(resource.data.authorId) || isAdmin();
+      }
+    }
+  }
+}

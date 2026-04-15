@@ -1,0 +1,77 @@
+{
+  "entities": {
+    "Project": {
+      "title": "Project",
+      "description": "A renewable energy project (Solar, Wind, BESS, Hybrid).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Project name" },
+        "capacityMW": { "type": "number", "description": "Capacity in Megawatts" },
+        "technology": { "type": "string", "enum": ["Solar", "Wind", "BESS", "Hybrid"] },
+        "country": { "type": "string", "description": "Country code (e.g., ZA, KE)" },
+        "coordinates": { "type": "object", "description": "Geopoint {lat, lng}" },
+        "currentPhase": { "type": "string", "enum": ["Prospecting", "Site Assessment", "Permitting", "Financial Close", "Construction", "COD"] },
+        "targetCOD": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "description": "User UID" }
+      },
+      "required": ["name", "capacityMW", "technology", "currentPhase"]
+    },
+    "Gate": {
+      "title": "Gate",
+      "description": "A regulatory milestone or development gate.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Gate name (e.g., Land Rights, EIA)" },
+        "status": { "type": "string", "enum": ["Not Started", "In Progress", "Blocked", "Completed", "N/A"] },
+        "dueDate": { "type": "string", "format": "date-time" },
+        "expiryDate": { "type": "string", "format": "date-time" },
+        "assigneeId": { "type": "string", "description": "User UID" },
+        "projectId": { "type": "string" }
+      },
+      "required": ["name", "status"]
+    },
+    "Document": {
+      "title": "Document",
+      "description": "A document associated with a project.",
+      "type": "object",
+      "properties": {
+        "fileName": { "type": "string" },
+        "storageUrl": { "type": "string" },
+        "uploadedAt": { "type": "string", "format": "date-time" },
+        "documentMetadata": { "type": "object" }
+      },
+      "required": ["fileName", "storageUrl"]
+    },
+    "Note": {
+      "title": "Note",
+      "description": "A project note or activity log entry.",
+      "type": "object",
+      "properties": {
+        "content": { "type": "string" },
+        "authorId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["content", "authorId"]
+    },
+    "User": {
+      "title": "User",
+      "description": "User profile information.",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "member"] }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/projects": { "schema": "Project", "description": "Top-level projects collection" },
+    "/projects/{projectId}/gates": { "schema": "Gate", "description": "Gates for a specific project" },
+    "/projects/{projectId}/documents": { "schema": "Document", "description": "Documents for a specific project" },
+    "/projects/{projectId}/notes": { "schema": "Note", "description": "Notes for a specific project" },
+    "/users": { "schema": "User", "description": "Users collection" }
+  }
+}
